@@ -1,0 +1,64 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tablero ESM</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>
+:root{--bg:#0b1630;--card:#12254a;--tx:#e8eefc;--mut:#8fa3cc;--g:#2ecc71;--y:#f1c40f;--r:#e74c3c;--b:#3aa0ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#14305f,#0b1630 60%);color:var(--tx);font-family:Arial,sans-serif;padding:24px}
+h1{margin:0;font-size:30px}h1 span{color:var(--b)}.sub{color:var(--mut);margin:4px 0 22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid #28457f;border-radius:14px;padding:16px;position:relative}
+.ic{position:absolute;right:14px;top:12px;font-size:20px}.tag{background:var(--b);color:#04162e;border-radius:6px;padding:2px 7px;font-size:13px}
+h3{margin:0 0 8px;font-size:16px}.big{font-size:34px;font-weight:bold}.big small{font-size:13px;color:var(--mut);font-weight:normal}
+.bar{display:flex;height:10px;background:#0b1630;border-radius:6px;overflow:hidden;margin:8px 0 10px}.bar i{display:block}
+.g{background:var(--g)}.y{background:var(--y)}.r{background:var(--r)}
+.kpis{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-bottom:8px}.kpis b{display:block;font-size:16px;color:var(--tx)}
+.gg b{color:var(--g)}.yy b{color:var(--y)}.rr b{color:var(--r)}
+table{width:100%;border-collapse:collapse;font-size:12px}td{padding:3px 0;border-top:1px solid #213a6b}td.n{text-align:right;font-weight:bold}
+.src{margin-top:8px;font-size:11px;color:var(--mut)}.note{margin-top:22px;background:#2a1d1d;border:1px solid #7a2b2b;border-radius:12px;padding:14px 18px}
+.note h2{margin:0 0 8px;font-size:16px;color:#ff9b9b}li{margin:6px 0;font-size:13px}
+</style></head><body>
+<h1>PROYECTO <span>ESM</span> · Trazabilidad Comercial – Fiscal – Contable</h1>
+<div class="sub">Del pedido al depósito: SAP, SAT y Banco · detalle y pendientes en Resultado_Trazabilidad_ESM.xlsx</div>
+<div class="grid">
+<section class="card"><div class="ic">🛒→🚚</div>
+<h3><span class="tag">R1</span> Pedido ↔ Entrega</h3>
+<div class="big">100.0% <small>conciliado</small></div>
+<div class="bar"><i class="g" style="width:100.00%"></i><i class="y" style="width:0.00%"></i><i class="r" style="width:0.00%"></i></div>
+<div class="kpis"><span><b>49,137</b>registros</span><span class="gg"><b>48,961</b>OK</span><span class="yy"><b>0</b>probable</span><span class="rr"><b>0</b>por revisar</span></div>
+<table><tr><td>OK</td><td class='n'>48,961</td></tr><tr><td>No aplica (facturación por pedido, sin entrega)</td><td class='n'>176</td></tr></table><div class="src">SAP VBFA (SE16N) · hoja «Cadena por pedido»</div></section>
+<section class="card"><div class="ic">🚚→📦</div>
+<h3><span class="tag">R2</span> Entrega ↔ Salida de mercancía</h3>
+<div class="big">84.4% <small>conciliado</small></div>
+<div class="bar"><i class="g" style="width:84.36%"></i><i class="y" style="width:0.00%"></i><i class="r" style="width:15.64%"></i></div>
+<div class="kpis"><span><b>49,137</b>registros</span><span class="gg"><b>21,391</b>OK</span><span class="yy"><b>0</b>probable</span><span class="rr"><b>3,966</b>por revisar</span></div>
+<table><tr><td>No aplica (fuera del alcance de VL06O/MB51)</td><td class='n'>23,603</td></tr><tr><td>OK</td><td class='n'>21,391</td></tr><tr><td>Entrega sin salida contabilizada</td><td class='n'>3,966</td></tr><tr><td>No aplica (sin entrega)</td><td class='n'>176</td></tr><tr><td>No aplica (sin material de stock)</td><td class='n'>1</td></tr></table><div class="src">VBFA + MB51 (601) · hoja «Cadena por pedido»</div></section>
+<section class="card"><div class="ic">📦→🧾</div>
+<h3><span class="tag">R3</span> Entrega ↔ Factura</h3>
+<div class="big">91.7% <small>conciliado</small></div>
+<div class="bar"><i class="g" style="width:91.73%"></i><i class="y" style="width:0.00%"></i><i class="r" style="width:8.27%"></i></div>
+<div class="kpis"><span><b>49,137</b>registros</span><span class="gg"><b>44,928</b>OK</span><span class="yy"><b>0</b>probable</span><span class="rr"><b>4,050</b>por revisar</span></div>
+<table><tr><td>OK</td><td class='n'>44,928</td></tr><tr><td>Entregado sin facturar</td><td class='n'>3,794</td></tr><tr><td>Cancelada sin refacturar</td><td class='n'>255</td></tr><tr><td>No aplica (facturación por pedido, sin entrega)</td><td class='n'>159</td></tr><tr><td>Doble facturación vigente</td><td class='n'>1</td></tr></table><div class="src">VBFA sin facturas canceladas (N) · hoja «Cadena por pedido»</div></section>
+<section class="card"><div class="ic">🧾→📒</div>
+<h3><span class="tag">R4</span> Factura ↔ Contabilidad FI</h3>
+<div class="big">7.6% <small>conciliado</small></div>
+<div class="bar"><i class="g" style="width:7.57%"></i><i class="y" style="width:0.00%"></i><i class="r" style="width:92.43%"></i></div>
+<div class="kpis"><span><b>10,114</b>registros</span><span class="gg"><b>690</b>OK</span><span class="yy"><b>0</b>probable</span><span class="rr"><b>8,430</b>por revisar</span></div>
+<table><tr><td>Sin RV en FBL5N (revisar alcance del reporte)</td><td class='n'>8,367</td></tr><tr><td>Cancelada en SD</td><td class='n'>994</td></tr><tr><td>OK</td><td class='n'>690</td></tr><tr><td>Diferencia de importe</td><td class='n'>38</td></tr><tr><td>Cancelada en SD pero con RV en FBL5N</td><td class='n'>24</td></tr><tr><td>Revisar impuestos (IEPS / mezcla)</td><td class='n'>1</td></tr></table><div class="src">VBFA + FBL5N (RV) · hoja «R4 Factura-FI»</div></section>
+<section class="card"><div class="ic">🧾→CFDI</div>
+<h3><span class="tag">R5</span> Factura SAP ↔ CFDI</h3>
+<div class="big">0.0% <small>conciliado</small></div>
+<div class="bar"><i class="g" style="width:0.00%"></i><i class="y" style="width:7.71%"></i><i class="r" style="width:92.29%"></i></div>
+<div class="kpis"><span><b>1,206</b>registros</span><span class="gg"><b>0</b>OK</span><span class="yy"><b>93</b>probable</span><span class="rr"><b>1,113</b>por revisar</span></div>
+<table><tr><td>Sin CFDI probable</td><td class='n'>915</td></tr><tr><td>Ambiguo (varios CFDI)</td><td class='n'>177</td></tr><tr><td>Probable (1 CFDI)</td><td class='n'>93</td></tr><tr><td>RV sin número de factura</td><td class='n'>20</td></tr><tr><td>CFDI cancelado en SAT</td><td class='n'>1</td></tr></table><div class="src">FBL5N + CFDI (heurístico) · hoja «R5 Factura-CFDI»</div></section>
+<section class="card"><div class="ic">CFDI→💳</div>
+<h3><span class="tag">R6</span> CFDI ↔ Complemento de pago</h3>
+<div class="big">0.0% <small>conciliado</small></div>
+<div class="bar"><i class="g" style="width:0.00%"></i><i class="y" style="width:28.21%"></i><i class="r" style="width:71.79%"></i></div>
+<div class="kpis"><span><b>710</b>registros</span><span class="gg"><b>0</b>OK</span><span class="yy"><b>200</b>probable</span><span class="rr"><b>509</b>por revisar</span></div>
+<table><tr><td>Requiere XML (DoctoRelacionado)</td><td class='n'>498</td></tr><tr><td>Probable (monto = 1 factura PPD)</td><td class='n'>200</td></tr><tr><td>Sin factura PPD del RFC</td><td class='n'>11</td></tr><tr><td>Complemento cancelado</td><td class='n'>1</td></tr></table><div class="src">CFDI + Pagos (falta XML) · hoja «R6 CFDI-Complemento»</div></section>
+<section class="card"><div class="ic">💳→🏦</div>
+<h3><span class="tag">R7</span> Complemento ↔ Depósito / aplicación</h3>
+<div class="big">37.5% <small>conciliado</small></div>
+<div class="bar"><i class="g" style="width:37.55%"></i><i class="y" style="width:0.00%"></i><i class="r" style="width:62.45%"></i></div>
+<div class="kpis"><span><b>277</b>registros</span><span class="gg"><b>104</b>OK</span><span class="yy"><b>0</b>probable</span><span class="rr"><b>173</b>por revisar</span></div>
+<table><tr><td>Compensación incompleta (partidas fuera del extracto FBL5N)</td><td class='n'>108</td></tr><tr><td>OK</td><td class='n'>104</td></tr><tr><td>Pendiente de aplicar (partida abierta)</td><td class='n'>25</td></tr><tr><td>Aplicado, complemento de otro RFC</td><td class='n'>13</td></tr><tr><td>Aplicado, sin complemento de pago</td><td class='n'>9</td></tr><tr><td>Aplicado, complemento ambiguo</td><td class='n'>8</td></tr><tr><td>Aplicado con ajustes (DG/AB/DA)</td><td class='n'>7</td></tr><tr><td>Compensado sin facturas (anticipo u otros documentos)</td><td class='n'>3</td></tr></table><div class="src">Banco 110206701 + FBL5N + Pagos · hoja «R7 Complemento-Deposito»</div></section></div>
+<div class="note"><h2>Lo que limita la conciliación hoy</h2><ul><li><b>VBFA: documentos de pedido (filas):</b> 321279 — Un solo export con pedido→entrega (J), salida (R), factura (M) y cancelación (N).</li><li><b>Documentos de cancelación N (únicos):</b> 1018 — Cancelan facturas M y normalmente se refacturan (caso 91091683 → N 91096995 → 91097003).</li><li><b>Líneas de factura canceladas detectadas:</b> 8859 — Emparejadas con la N más cercana por posición (emparejamiento LIFO).</li><li><b>Líneas con más de 2 facturas y cancelación:</b> 344 — Emparejamiento menos seguro: revisar manualmente en VF03.</li><li><b>Líneas VF05 que coinciden con VBFA (neto):</b> 99.92 — El &#x27;Valor referenciado&#x27; del VBFA es el neto de la factura SD.</li><li><b>Pagadores en VF05:</b> 1 — VF05 viene de un solo pagador: no sirve para validar todas las facturas.</li><li><b>Pedidos SDO1 que aparecen en VBFA:</b> 0 — SDO1 cubre pedidos de oct–nov; VBFA/MB51/VL06O son de nov–dic. Si es 0, hay que re-exportar SDO1 al mismo periodo.</li><li><b>MB51: fecha de corte (última contabilización):</b> 2026-12-07 — Las entregas que no están en VL06O ni en MB51 se marcan &#x27;No aplica&#x27;: el reporte parece filtrado (mismas 21,391 entregas en ambos).</li><li><b>MB51 601 sin entrega en VBFA:</b> 207 — Movimientos de salida cuya entrega no está en el VBFA cargado.</li><li><b>RV sin número de factura:</b> 20 — Probables anticipos de clientes (contrapartida 210300011).</li><li><b>RV cuya factura no aparece en VBFA:</b> 433 — Facturas anteriores al periodo del VBFA.</li><li><b>Diferencia DZ − SA:</b> -688406.42 — Si no es cero, hay partidas del auxiliar sin su contrapartida bancaria.</li><li><b>Estado de cuenta Banorte:</b> Pendiente — El archivo cargado es el auxiliar contable de SAP, no el estado de cuenta del banco.</li><li><b>XML de complementos de pago (DoctoRelacionado):</b> Pendiente — Los reportes del SAT cargados solo traen el monto del pago, no el UUID de las facturas que paga.</li><li><b>UUID guardado en SAP (VBRK / tabla de timbrado):</b> Pendiente — Con él, R5 pasa de &#x27;Probable&#x27; a exacto.</li></ul></div>
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ESM · Trazabilidad SAP–SAT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#04101f;color:#eaf3ff;font:14px system-ui,Segoe UI,sans-serif}main{max-width:1320px;margin:auto;padding:12px}
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.logo{background:#1565d8;border-radius:8px;padding:14px 10px;font-weight:800;font-size:20px}h1{margin:0;font-size:26px}h1+small{color:#9db8d8}.pill{margin-left:auto;border:1px solid #2b6ca8;border-radius:8px;padding:10px 16px}
+section{background:linear-gradient(#0b2241,#081a33);border:1px solid #1f6fb2;border-radius:12px;padding:14px}h2{margin:0 0 10px;font-size:17px}.row{display:grid;gap:10px;margin-bottom:10px}
+.top{grid-template-columns:1fr 1fr}.tri{grid-template-columns:repeat(3,1fr)}.bot{grid-template-columns:3fr 2fr}
+.gen{display:flex;gap:20px;align-items:center}.donut{width:170px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;flex:none}.donut div{width:136px;height:136px;border-radius:50%;background:#091d39;display:grid;place-content:center;text-align:center}.donut b{font-size:32px}
+table{width:100%;border-collapse:collapse}td{padding:6px 4px;border-bottom:1px solid #17385f}td+td{text-align:right}
+.six{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.box{border:1px solid #1f8fd0;border-radius:10px;padding:10px 4px;text-align:center;font-size:12px}.box i{display:block;font:28px/1.3 sans-serif}.box b{display:block;font-size:19px}
+.f{display:grid;grid-template-columns:46px 240px 1fr 76px 140px 120px;gap:10px;align-items:center;padding:5px 0;border-top:1px solid #17385f}.tag{border-radius:6px;padding:4px;text-align:center;font-weight:700;color:#04101f}.bar{height:12px;background:#1c3354;border-radius:8px;display:flex;overflow:hidden}.st{border:1px solid;border-radius:20px;text-align:center;padding:3px}
+.big{font-size:34px;font-weight:800}.flow{display:flex;gap:6px;align-items:center;overflow-x:auto}.flow .box{flex:1;min-width:110px}.sem{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+a,button,label{color:#7fd4ff;margin-right:16px;background:none;border:0;font:inherit;cursor:pointer;text-decoration:underline}
+@media(max-width:900px){.top,.tri,.bot{grid-template-columns:1fr}.six{grid-template-columns:repeat(3,1fr)}.f{grid-template-columns:46px 1fr 76px}.f .bar,.f>span:nth-child(n+5){grid-column:2/4}.gen{flex-wrap:wrap}}
+</style><main>
+<header><span class="logo">ESM</span><div><h1>Trazabilidad SAP – SAT (R1 – R7)</h1><small>Conciliación documental, fiscal y contable</small></div><span class="pill">📅 Periodo <b id="per"></b></span></header>
+<div style="margin-bottom:10px"><a href="/cargas">Cargar y procesar archivos</a><label>Subir XML (ZIP) o Excel de relacionados<input type="file" id="xml" accept=".zip,.xlsx" hidden></label><button id="soc">Confirmar L001 = ESM110510CA2</button><button id="lit">Aceptar criterio de litros (R5)</button><span id="msg"></span></div>
+<div class="row top"><section><h2>Estado general de la trazabilidad</h2><div class="gen" id="gen"></div></section><section><h2>Indicadores clave</h2><div class="six" id="ind"></div></section></div>
+<div class="row"><section><h2>Avance por etapa (R1 – R7)</h2><div id="et"></div></section></div>
+<div class="row tri" id="det"></div>
+<div class="row"><section><h2>Flujo completo de trazabilidad</h2><div class="flow" id="flow"></div></section></div>
+<div class="row bot"><section><h2>Semáforo por módulo</h2><div class="sem" id="sem"></div></section><section><h2>Pendientes principales</h2><ul id="pen"></ul></section></div>
+</main><script>
+const P=new URLSearchParams(location.search).get('period')||'2026-12',$=i=>document.getElementById(i),n=x=>x==null?'—':x.toLocaleString('es-MX');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const est=p=>p==null?['#8aa','Sin datos','–']:p>=99?['#2ee6a0','Conciliado','✓']:p>0?['#ffc233','Por revisar','!']:['#ff5c6c','Sin evidencia','✕'];
+const FLOW=[['📄','Pedido','SDO1 / VA03','R1'],['🚚','Entrega','VBFA / VL06O','R1'],['📦','Salida','MB51 601','R2'],['🧾','Factura','VBRK / VF05','R3'],['📒','Contabilidad FI','FBL5N','R4'],['🔖','CFDI','UUID','R5'],['💳','Complemento','XML de pago','R6'],['🏦','Aplicación','DZ – RV','R7']];
+async function cargar(){const r=await(await fetch('/api/resumen?period='+P)).json(),E=r.etapas,by=Object.fromEntries(E.map(e=>[e.cod,e]));$('per').textContent=r.periodo;
+const prom=E.length?E.reduce((a,e)=>a+(e.pct||0),0)/7:0,ok=E.filter(e=>e.pct>=99).length,no=E.filter(e=>!e.pct).length+7-E.length;
+$('gen').innerHTML=`<div class="donut" style="background:conic-gradient(#2ee6a0 ${prom}%,#1c3354 0)"><div><b>${prom.toFixed(1)}%</b>promedio de<br>las 7 etapas</div></div><table><tr><td style="color:#2ee6a0">✓ Etapas conciliadas</td><td>${ok}</td></tr><tr><td style="color:#ffc233">! Etapas por revisar</td><td>${7-ok-no}</td></tr><tr><td style="color:#ff5c6c">✕ Etapas sin evidencia</td><td>${no}</td></tr></table>`;
+$('ind').innerHTML=r.indicadores.map((x,i)=>`<div class="box"><i>${['📄','🚚','📦','🧾','🔖','💰'][i]}</i>${x[0]}<b>${n(x[1])}</b></div>`).join('');
+$('et').innerHTML=E.map(e=>{const s=est(e.pct);return`<div class="f"><span class="tag" style="background:${s[0]}">${e.cod}</span><span>${e.nombre}</span><div class="bar"><i style="width:${e.pct||0}%;background:${s[0]}"></i><i style="width:${e.base?100*e.cand/e.base:0}%;background:repeating-linear-gradient(45deg,#ffc233 0 4px,#765 4px 8px)"></i></div><b>${e.pct==null?'—':e.pct+'%'}</b><span>${n(e.ok)} / ${n(e.base)}</span><span class="st" style="color:${s[0]}">${s[2]} ${s[1]}</span></div>`}).join('')||'Procesa las etapas para ver resultados.';
+$('det').innerHTML=[['R4','Contabilidad FI'],['R6','Complementos'],['R7','Compensaciones']].map(([c,t])=>{const e=by[c]||{};return`<section><h2>Detalle de ${c} – ${t}</h2><div class="big" style="color:${est(e.pct)[0]}">${e.pct==null?'—':e.pct+'%'}</div><table>${Object.entries(e.det||{}).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${n(v)}</td></tr>`).join('')}</table></section>`}).join('');
+$('flow').innerHTML=FLOW.map(f=>{const c=est(by[f[3]]?.pct)[0];return`<div class="box" style="border-color:${c}"><i>${f[0]}</i><b style="font-size:14px">${f[1]}</b>${f[2]}</div>`}).join('<span>➜</span>');
+$('sem').innerHTML=E.map(e=>{const s=est(e.pct);return`<div class="box" style="border-color:${s[0]}"><i style="color:${s[0]}">${s[2]}</i><b>${e.cod}</b>${s[1]}</div>`}).join('');
+$('pen').innerHTML=E.filter(e=>e.pct<99).map(e=>`<li><b>${e.cod}</b>: ${n(e.base-e.ok)} sin conciliar. ${esc(e.nota)}</li>`).join('')}
+async function post(u,o){$('msg').textContent='Procesando…';const r=await fetch(u,o),j=await r.json();$('msg').textContent=r.ok?'Listo':(j.detail||'Error');cargar()}
+$('xml').onchange=e=>{const f=new FormData();f.append('file',e.target.files[0]);post('/api/xml?period='+P,{method:'POST',body:f})};
+$('soc').onclick=()=>confirm('¿Ya verificaste en SAP que L001 corresponde a ESM110510CA2?')&&post('/api/confirmar-sociedad?period='+P,{method:'POST'});
+$('lit').onclick=()=>confirm('¿Dar por conciliadas las facturas que coinciden en litros e importe con 3 o más entregas?')&&post('/api/criterio-litros?period='+P,{method:'POST'});
+cargar();
+</script><script src="/centro.js"></script></html>

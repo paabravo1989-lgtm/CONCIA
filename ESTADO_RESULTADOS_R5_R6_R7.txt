@@ -1,0 +1,35 @@
+ESM v3.1 - RESULTADOS R5/R6/R7 RECUPERADOS
+Periodo: 2026-12
+
+R5:
+- 6,742 CFDI leídos.
+- 5 candidatos por folio/referencia SAP, clasificados PROBABLES.
+- 6,737 por revisar.
+- 0 confirmados automáticamente. Se requiere validar RFC, importe y vínculo documental.
+
+R6:
+- 710 complementos leídos; 709 vigentes.
+- 0 relaciones UUID factura-complemento confirmadas con el resumen disponible.
+- 710 pendientes de detalle DoctoRelacionado. No se inventa relación.
+
+R7:
+- 269 grupos de compensación recuperados.
+- 160 con documentos RV.
+- 138 cuadran contablemente.
+- 22 con diferencia.
+- 109 sin RV identificado.
+- 20 DZ sin compensación están fuera del universo de grupos con Doc.compensación.
+- La relación DZ-RV no confirma por sí sola complemento SAT-DZ.
+
+R4:
+- 546/548 vínculos documentales reportados (99.64%).
+- Clasificación: 497 RV único con importe coincidente, 12 RV combinado,
+  37 vínculo FBL5N sin RV, 2 sin vínculo directo.
+
+Advertencias:
+- R2 y R3 conservan los cálculos del motor operativo existente; el indicador R2
+  debe revisarse porque el tablero no está interpretando correctamente todos sus
+  estados. No usar 0.0% como conclusión de que no hubo vínculos.
+- La ejecución de Python se compiló y los motores R5-R7 se ejecutaron con las
+  fuentes existentes en este entorno. No se certificó la ejecución en Windows.
+- No se declara trazabilidad 100% mientras haya etapas pendientes o candidatos.

@@ -1,0 +1,23 @@
+ESM v3.0 - CORRECCIÓN DE PUBLICACIÓN DE RESULTADOS
+=================================================
+
+Cambios:
+1. R4 ahora lee la hoja R4_Control del archivo independiente
+   data/2026-12/output/Resultado_R4_Factura_FI_2026-12.xlsx.
+2. El tablero ya no consulta las hojas vacías R4/R5/R6/R7 que se crean
+   en el resultado operativo R1-R3.
+3. R4 muestra el universo de 548 facturas y cobertura documental de 546/548
+   = 99.64%. El detalle conserva 497 RV con importe coincidente, 12 RV
+   combinados, 37 vínculos FBL5N sin RV y 2 sin vínculo directo.
+4. La metadata de etapas se conserva al procesar R1-R3; no se reemplaza
+   accidentalmente la metadata de otras etapas.
+5. R5/R6/R7 se marcan como no procesados cuando no existe resultado real.
+   No se fabrican porcentajes ni conciliaciones.
+
+IMPORTANTE:
+Este hotfix corrige la desconexión de publicación R4 y la lectura del tablero.
+No implementa aún los motores R5 y R6 de relación UUID/DoctoRelacionado ni
+el motor fiscal completo R7. Para esos cruces se requieren reglas y datos
+específicos; los archivos de pagos actuales no exponen DoctoRelacionado.
+No presentar R1-R7 como terminados hasta procesar esas etapas y validar
+sus resultados.

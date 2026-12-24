@@ -1,0 +1,17 @@
+ESM v2.1.2 - APLICAR HOTFIX
+
+1) Detén ESM (cierra la ventana negra del servidor).
+2) Haz una copia de seguridad de tu carpeta ESM completa.
+3) Extrae este ZIP en una carpeta temporal.
+4) Copia y reemplaza en la carpeta raíz de tu ESM estos archivos:
+   - esm_app.py
+   - esm_trazabilidad.py
+   - requirements.txt
+   - Tablero_ESM_App.html
+5) NO reemplaces ni borres la carpeta data; ahí están tus archivos cargados y el historial.
+6) Abre CMD en la carpeta raíz de ESM y ejecuta:
+   python -m pip install -r requirements.txt
+7) Ejecuta Ejecutar_ESM.bat.
+8) En el tablero, vuelve a seleccionar Operación SAP R1–R3 y pulsa Procesar etapa seleccionada.
+
+El servidor debe mostrar avances de lectura SE16N cada 50,000 filas. Al finalizar, el tablero debe mostrar el resultado R1–R3. No borres el respaldo hasta comprobar el Excel.

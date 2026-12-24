@@ -1,0 +1,5 @@
+R5 por secuencia (ESM v3.3.2)
+Copiar esm_r5_secuencia.py y esm_app.py a la carpeta raiz de ESM (respaldar antes). No tocar data/.
+Opcional: dejar en data/AAAA-MM/input/ el maestro de clientes como KNA1_CLIENTES.XLSX (columnas Cliente y RFC).
+Reprocesar la etapa Fiscal R5. Pruebas: python -m pytest tests
+R5 nunca marca OK: solo Probable (con evidencia), Por revisar o No aplica. Confirmacion requiere UUID/folio de SAP.

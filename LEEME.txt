@@ -1,0 +1,42 @@
+ESM v3.0 - SERVIDOR UNIFICADO R1-R7
+
+INICIO:
+1. Descomprime toda la carpeta.
+2. Ejecuta INICIAR.bat.
+3. Abre http://127.0.0.1:8765
+4. El tablero principal administra carga por etapas R1-R7. El botón Abrir expediente R7 abre la revisión detallada dentro del mismo servidor, en /r7/.
+
+IMPORTANTE:
+- Esta entrega conserva el motor de trazabilidad R1-R4 del proyecto base y añade el acceso integrado al expediente de revisión R7.
+- R5 y R6 siguen dependiendo de las reglas y fuentes fiscales disponibles; el reporte de pagos actual no contiene DoctoRelacionado, por lo que no se deben declarar UUID relacionados como confirmados.
+- El tablero no debe interpretarse como 100% conciliado si hay estados Probable, Por revisar o fuentes faltantes.
+- Los archivos de data/2026-12 son la línea base del periodo entregado. Para otro mes, selecciona el periodo y carga sus fuentes correspondientes.
+- La revisión R7 guarda dictámenes e historial en data/reviews.json. Haz respaldos periódicos de la carpeta data.
+
+
+ESM v3.2 - INTEGRACION Y CORRECCIONES
+====================================
+- Selección inicial automática de Operación SAP R1-R3 al abrir el tablero.
+- Corrección R2: se valida la entrega contra MB51-Referencia con movimiento 601.
+  Para diciembre 2026 se identificaron 21,391 entregas con referencia MB51 exacta.
+  Resultado R2: 84.4% sobre registros aplicables; 3,966 por revisar.
+- Se conserva la distinción entre OK, probable, por revisar y no aplica.
+- R4 consume su salida independiente y publica 546/548 vínculos (99.64%).
+- R5/R6/R7 consumen sus libros de etapa recuperados y se muestran en el mismo tablero.
+- El resumen de etapa ahora presenta fecha y filas procesadas de forma genérica.
+- Se actualizó el mensaje de vigencia para no afirmar que R4-R7 están sin procesar
+  cuando existen resultados por etapa.
+
+ESTADO REAL:
+R5: 6,742 CFDI; 5 candidatos por folio/referencia; 6,737 por revisar.
+R6: 710 complementos; 709 vigentes; sin vínculo UUID confirmado porque el
+    resumen SAT disponible no contiene DoctoRelacionado.
+R7: 269 grupos DZ-RV; 138 cuadran; 22 con diferencia; 109 sin RV.
+    No se confunde el cuadre contable DZ-RV con la confirmación CFDI-DZ.
+R2: 21,391 entregas encontradas por referencia MB51 601; 3,966 por revisar.
+R3: 91.7% del resultado operativo existente.
+R4: 99.64% vínculo documental FBL5N sobre universo VBRK.
+
+La ejecución fue compilada y los endpoints principales probados en el entorno de
+construcción. La validación final de archivos, permisos y Excel en Windows debe
+hacerse en el equipo destino.

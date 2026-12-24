@@ -1,0 +1,5 @@
+ESM con tablero de trazabilidad
+1) Descomprime en una carpeta NUEVA (conserva la anterior como respaldo).
+2) pip install -r requirements.txt
+3) INICIAR.bat y abre http://127.0.0.1:8765
+Carga de fuentes: /cargas. XML de complementos y confirmacion de sociedad: tablero principal.

@@ -1,0 +1,48 @@
+ESM TRAZABILIDAD - MEJORA V3.4
+================================
+
+OBJETIVO
+- Interfaz de carga más clara por etapas R1-R7.
+- Permitir seleccionar varios archivos del mismo reporte en una sola carga.
+- Aceptar cortes separados por fecha/sociedad sin sustituir la carga anterior.
+- Conservar los archivos originales y generar un consolidado para el motor actual.
+- Mostrar cuántos archivos se han acumulado por fuente.
+- Mantener separados los períodos mensuales.
+
+CAMBIOS
+1. Cada fuente admite selección múltiple desde el navegador.
+2. Los archivos originales se guardan en data/AAAA-MM/input/_archived/CODIGO/.
+3. Para fuentes .xlsx/.xlsm, los nuevos cortes se agregan por filas al libro canónico.
+4. Si las columnas no coinciden, la carga se rechaza para evitar mezclar estructuras incompatibles.
+5. Se amplió el catálogo para mostrar el número de archivos acumulados.
+6. Se aclara que 100% significa registros identificados y clasificados; no se fuerza un estado OK.
+7. Al cambiar el selector de mes se crea/abre ese período, sin copiar resultados de otro mes.
+
+USO
+1. Descomprime el ZIP en una carpeta nueva.
+2. Ejecuta INICIAR.bat.
+3. Abre http://127.0.0.1:8765
+4. Selecciona el mes.
+5. Selecciona una etapa y carga uno o varios archivos del mismo tipo.
+6. Para agregar otro corte después, usa "Agregar corte" en la misma fuente.
+7. Valida la etapa antes de procesarla.
+
+IMPORTANTE
+- No sobrescribas tu carpeta anterior. Prueba esta versión en una carpeta nueva.
+- Se conserva el histórico y los resultados incluidos en el paquete.
+- Los archivos originales quedan en _archived; el consolidado es el que consume el motor actual.
+- Si un corte tiene encabezados distintos, no se mezcla automáticamente. Debe revisarse primero.
+- Los formatos XLS opcionales VF05/SDO1 siguen sujetos a su lector existente; la consolidación múltiple está habilitada para fuentes XLSX/XLSM.
+- Esta versión mejora carga e interfaz; no garantiza por sí sola 100% de conciliación. El 100% debe lograrse identificando y documentando cada registro, y cerrando o justificando excepciones con evidencia.
+
+PRUEBAS EJECUTADAS
+- Compilación Python de esm_app.py: correcta.
+- Pruebas automatizadas incluidas: 11 aprobadas.
+- Prueba de carga múltiple MB51: 2 archivos conservados y 2 filas consolidadas.
+
+
+VERSIÓN 4.0
+- Carga idempotente por huella SHA-256.
+- Si intentas cargar el mismo archivo dos veces en el mismo período/fuente, el sistema lo rechaza como duplicado.
+- Los cortes XLSX/XLSM se consolidan y se eliminan únicamente filas idénticas en todas sus columnas.
+- Consulta V4.0_NOTAS_DE_VERSION.md para limitaciones y reglas de integridad.
