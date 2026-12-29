@@ -1,0 +1,24 @@
+ESM TRAZABILIDAD V5.2.0
+
+Corrección principal
+- Antes, el formulario principal /api/upload/{file_code} guardaba y consolidaba el archivo, pero la función uploadFile() del tablero sólo recargaba el resumen. No iniciaba los motores R1-R7.
+- Ahora, después de guardar los archivos, el tablero determina las etapas afectadas por tipo de fuente y ejecuta sus procesos en orden, consultando el estado de cada trabajo.
+- Se muestra qué etapas terminaron y cuáles fallaron por fuentes faltantes o errores del motor.
+- Los originales e históricos de carga se siguen conservando.
+
+Mapeo de reproceso
+SE16N/MB51/VL06O -> operativa (R1-R3)
+FBL5N -> contabilidad (R4), fiscal (R5) y aplicación (R7)
+VBRK -> contabilidad (R4) y fiscal (R5)
+CFDI -> fiscal (R5) y complementos (R6)
+PAGOS -> complementos (R6)
+FBL5N_CTA/BANCO -> aplicación (R7)
+
+Limitación conocida
+La carga de PDF continúa siendo extracción preliminar. Esta versión no afirma que los renglones extraídos del PDF ya estén conciliados contra DZ/CFDI; eso requiere una etapa adicional de estructuración bancaria y reglas verificadas. R6 necesita XML con DoctoRelacionado para confirmar UUID relacionados.
+
+Instalación
+1. Descomprimir en una carpeta nueva.
+2. Conservar la instalación anterior y su carpeta data como respaldo.
+3. Instalar dependencias con el instalador incluido y ejecutar INICIAR.bat.
+4. Subir un archivo de prueba y verificar el mensaje de etapas procesadas o de requisitos faltantes.

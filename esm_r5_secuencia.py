@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 TOL_TOTAL = 1.00          # pesos; absorbe redondeo SAP (neto + IVA) vs CFDI
-VENTANA_DIAS = (-12, 5)   # dias CFDI - factura: se observan CFDI emitidos hasta ~10 dias ANTES de la factura SAP
+VENTANA_DIAS = (-30, 10)  # ventana ampliada: CFDI puede anteceder hasta 30 días; exige RFC+total únicos   # dias CFDI - factura: se observan CFDI emitidos hasta ~10 dias ANTES de la factura SAP
 MIN_ANCLAS = 3
 BANDA = 8                 # tolerancia (folios) alrededor de un offset estable: facturas contiguas se timbran en otro orden
 GENERICOS = ("XAXX", "XEXX")
@@ -36,6 +36,7 @@ def _norm_cfdi(cfdi):
     c["fol"] = pd.to_numeric(c["Folio"], errors="coerce")
     c["f"] = pd.to_datetime(c["Fecha Emision"], errors="coerce").dt.normalize()
     c["tot"] = pd.to_numeric(c["Total"], errors="coerce")
+    c["moneda"] = c.get("Moneda", pd.Series("", index=c.index)).astype(str).str.strip().str.upper()
     c["rfc"] = c["RFC Receptor"].astype(str).str.strip().str.upper()
     c["r9"] = c["rfc"].str[:9]
     c["cancelado"] = c.get("Estado SAT", pd.Series("", index=c.index)).astype(str).str.lower().str.contains("cancel")
@@ -48,6 +49,7 @@ def _norm_sap(sap, mapa_rfc=None):
     s["inv"] = pd.to_numeric(s["Doc.facturación"], errors="coerce")
     s["fd"] = pd.to_datetime(s["Fecha factura"], errors="coerce").dt.normalize()
     s["tot"] = (pd.to_numeric(s["Valor neto"], errors="coerce") + pd.to_numeric(s["Importe del impuesto"], errors="coerce")).round(2)
+    s["moneda"] = s.get("Moneda del documento", pd.Series("", index=s.index)).astype(str).str.strip().str.upper()
     s["pagador"] = s["Pagador"].astype(str).str.strip().str.upper()
     rfc_map = {str(k).strip().upper(): str(v).strip().upper() for k, v in (mapa_rfc or {}).items() if pd.notna(v)}
     s["rfc_clave"] = s["pagador"].map(rfc_map).fillna(s["pagador"])
@@ -69,6 +71,14 @@ def cruzar_r5(cfdi, sap, mapa_rfc=None, tol=TOL_TOTAL, ventana=VENTANA_DIAS, min
     p = p[[str(a).startswith(b) if m else True for a, b, m in zip(p.rfc, p.rfc_clave, p.rfc_de_maestro)]]
     p["dias"] = (p.f - p.fd).dt.days
     p = p[p.dias.between(*ventana)].copy()
+    # Nunca comparar importes de monedas distintas; si alguna fuente no informa moneda,
+    # se conserva como candidato sujeto a revisión y queda documentado en la evidencia.
+    p["moneda_ok"] = (
+        p["moneda"].fillna("").astype(str).str.upper().eq("") |
+        p["moneda_c"].fillna("").astype(str).str.upper().eq("") |
+        p["moneda"].fillna("").astype(str).str.upper().eq(p["moneda_c"].fillna("").astype(str).str.upper())
+    )
+    p = p[p.moneda_ok].copy()
     p["off"] = (p.inv - p.fol).astype("int64")
     p["dif"] = (p.tot - p.tot_c).round(2)
     p["exacto"] = p.dif.abs() <= tol
@@ -141,7 +151,7 @@ def cruzar_r5(cfdi, sap, mapa_rfc=None, tol=TOL_TOTAL, ventana=VENTANA_DIAS, min
                 if (inv in dup and est != P_ORD) or (est == P_DIR and cnt.get(q.UUID, 0) > 1):
                     est = R_DUP
                 ev = (f"Serie {q.Serie}, folio {int(q.fol)}; factura−folio={off}; RFC {q.rfc}; "
-                      f"CFDI {int(q.dias):+d} d vs factura; total SAP {r.tot:,.2f} vs CFDI {q.tot_c:,.2f} (dif {dif:+.2f})")
+                      f"CFDI {int(q.dias):+d} d vs factura; total SAP {r.tot:,.2f} vs CFDI {q.tot_c:,.2f} (dif {dif:+.2f}); moneda {r.moneda or 'no informada'}")
         else:
             est, ev, cand, met, off, dif, uuid = R_SIN, "Sin CFDI con mismo RFC y fecha en ventana", "", "", "", "", ""
         filas.append({"Doc.facturación": inv, "Fecha factura": r.fd, "Pagador": r.pagador, "Total SAP": r.tot,

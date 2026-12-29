@@ -30,6 +30,11 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.wrap{max-width:
     <div class="hint">Regla de conciliación: una coincidencia probable no se convierte automáticamente en OK. Las diferencias permanecen visibles hasta contar con evidencia.</div>
   </section>
 
+  <section class="upload-panel" style="margin-bottom:14px">
+    <div class="section-head"><div><h2>Conciliación bancaria · Estados de cuenta PDF</h2><div class="hint">Carga el PDF directamente. El sistema conserva el original y extrae texto y movimientos candidatos para revisión antes de cruzarlos con DZ y complementos.</div></div><span class="status-pill"><i class="dot"></i><span>PDF habilitado</span></span></div>
+    <div class="file-card" style="max-width:620px"><div class="file-title"><span>Estado de cuenta bancario</span><span class="optional">Complementario R7</span></div><div class="file-desc">Acepta PDF de texto. Si es un escaneo sin texto, se indicará que requiere OCR.</div><div class="file-bottom"><span id="bankPdfStatus" class="file-name">Sin PDF cargado en esta sesión</span><label for="bankPdfInput" class="btn small">Subir PDF</label><input class="file-input" id="bankPdfInput" type="file" accept=".pdf,application/pdf"></div></div>
+    <div id="bankPdfResult" class="hint" style="margin-top:10px"></div>
+  </section>
   <section class="upload-panel">
     <div class="section-head"><div><h2>1. Trabajo por etapas</h2><div class="hint">Carga varios cortes del mismo reporte sin reemplazar los anteriores. El sistema conserva originales, consolida y valida por etapa.</div></div><span id="uploadProgress" class="status-pill"><i class="dot"></i><span>Preparando lista</span></span></div>
     <div id="stageGrid" class="quality-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:14px"></div>
@@ -121,6 +126,7 @@ function renderFiles(files){
  $('uploadProgress').innerHTML=`<i class="dot"></i><span>${loaded} / ${required.length} obligatorios de esta operación</span>`;
  $('uploadProgress').className='status-pill '+(required.length&&loaded===required.length?'done':'missing');
  document.querySelectorAll('.file-input').forEach(el=>el.addEventListener('change',()=>uploadFile(el)));
+ $('bankPdfInput')?.addEventListener('change',()=>uploadBankPdf($('bankPdfInput')));
 }
 async function loadStages(){
  const d=await api(`/api/stages?period=${state.period}`);
@@ -143,7 +149,38 @@ async function loadStages(){
  renderFiles(state.overview?.files||[]);
 }
 async function validateStage(code,btn){btn.disabled=true;btn.textContent='Validando…';try{const d=await api(`/api/validate-stage/${code}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({period:state.period})});const failed=d.checks.filter(x=>!x.ok);toast(d.label+': '+(d.ready?'validación correcta.':failed.map(x=>x.message).join(' | ')));await loadStages()}catch(e){toast(e.message)}finally{btn.disabled=false;btn.textContent='Validar etapa'}}
-async function uploadFile(input){if(!input.files?.length)return;const files=[...input.files],code=input.dataset.code;document.body.classList.add('loading');try{for(let i=0;i<files.length;i++){const fd=new FormData();fd.append('file',files[i]);await api(`/api/upload/${code}?period=${state.period}`,{method:'POST',body:fd});}toast(`${files.length} archivo(s) agregado(s) a ${code}. Los originales quedaron resguardados.`);await loadOverview();}catch(e){toast(e.message)}finally{document.body.classList.remove('loading');input.value=''}}
+const uploadStageMap={
+ SE16N:['operativa'],MB51:['operativa'],VL06O:['operativa'],
+ FBL5N:['contabilidad','fiscal','aplicacion'],VBRK:['contabilidad','fiscal'],
+ CFDI:['fiscal','complementos'],PAGOS:['complementos'],
+ FBL5N_CTA:['aplicacion'],BANCO:['aplicacion'],VF05:['operativa','contabilidad'],SDO1:['operativa']
+};
+async function runUploadedStage(stage){
+ const started=await api(`/api/process-stage/${stage}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({period:state.period})});
+ if(!started.job_id)throw new Error(`${stage}: el servidor no devolvió identificador de proceso.`);
+ const start=Date.now();let job;
+ while(Date.now()-start<30*60*1000){await new Promise(r=>setTimeout(r,1200));job=await api(`/api/jobs/${started.job_id}`);if(job.status==='error')throw new Error(`${stage}: ${job.message||'error de procesamiento'}`);if(job.status==='completed')return job.result;}
+ throw new Error(`${stage}: el proceso excedió 30 minutos; revisa el registro del servidor.`);
+}
+async function uploadFile(input){
+ if(!input.files?.length)return;
+ const files=[...input.files],code=input.dataset.code,stages=new Set();
+ document.body.classList.add('loading');
+ try{
+  for(const file of files){const fd=new FormData();fd.append('file',file);const saved=await api(`/api/upload/${code}?period=${state.period}`,{method:'POST',body:fd});(saved.file?.affected_stages||uploadStageMap[code]||[]).forEach(x=>stages.add(x));}
+  toast(`${files.length} archivo(s) agregado(s). Iniciando conciliaciones de las etapas afectadas…`);
+  await loadOverview();
+  const order=['operativa','contabilidad','fiscal','complementos','aplicacion'];
+  const done=[],errors=[];
+  for(const stage of order){if(!stages.has(stage))continue;try{const result=await runUploadedStage(stage);done.push(`${stage}: ${result?.records??'procesado'} registros`);}catch(e){errors.push(e.message);}}
+  await loadOverview();await loadStages();
+  if(errors.length)toast(`Archivos guardados. Procesadas: ${done.join('; ')||'ninguna'}. Requieren atención: ${errors.join(' | ')}`);
+  else toast(`Archivos integrados y etapas recalculadas: ${done.join('; ')||'sin etapas asociadas'}.`);
+ }catch(e){toast(`No se completó la carga/procesamiento: ${e.message}`);await loadOverview().catch(()=>{});}
+ finally{document.body.classList.remove('loading');input.value='';}
+}
+
+async function uploadBankPdf(input){if(!input.files?.length)return;const file=input.files[0];document.body.classList.add('loading');$('bankPdfStatus').textContent='Leyendo PDF…';try{const fd=new FormData();fd.append('file',file);const d=await api(`/api/upload-bank-pdf?period=${state.period}`,{method:'POST',body:fd});$('bankPdfStatus').textContent='✓ '+d.file.filename;$('bankPdfResult').innerHTML=`<b>${d.file.pages} páginas</b> · ${d.file.candidate_lines} renglones candidatos · ${d.file.text_chars.toLocaleString()} caracteres extraídos.<br>${escapeHtml(d.file.note)}<br><b>Importante:</b> esto es extracción preliminar; aún no representa conciliaciones confirmadas.`;toast('PDF guardado y texto extraído. La conciliación R7 aún requiere integrar los movimientos bancarios estructurados.');}catch(e){$('bankPdfStatus').textContent='No se pudo cargar';toast(e.message)}finally{document.body.classList.remove('loading');input.value=''}}
 function renderExtras(extras){$('extras').innerHTML=extras.map(x=>`<button class="block-card ${state.block===x.code?'active':''}" data-extra="${x.code}"><div class="block-code">${x.code}</div><div class="block-title">${escapeHtml(x.title)}</div><div class="block-percent">${intFmt.format(x.total)}</div><div class="block-count">registros complementarios</div></button>`).join('');document.querySelectorAll('[data-extra]').forEach(b=>b.addEventListener('click',()=>{state.block=b.dataset.extra;state.status='Todos';$('statusFilter').value='Todos';state.page=1;renderOverview(state.overview);loadData()}))}
 function renderQuality(rows){const alerts=rows.filter(x=>x.note||String(x.value).toLowerCase()==='pendiente');$('qualityGrid').innerHTML=alerts.length?alerts.map(x=>`<div class="quality-item"><strong>${escapeHtml(x.label)} <span class="hint">· ${escapeHtml(x.section)}</span></strong><span>${escapeHtml(x.value??'')} ${x.note?'— '+escapeHtml(x.note):''}</span></div>`).join(''):'<div class="hint">No hay alertas adicionales de calidad registradas.</div>'}
 function renderOverview(o){state.overview=o;renderFiles(o.files);renderExtras(o.extras||[]);renderQuality(o.quality||[]);const total=o.blocks.reduce((s,b)=>s+b.total,0),pending=o.blocks.reduce((s,b)=>s+b['Por revisar'],0),prob=o.blocks.reduce((s,b)=>s+b.Probable,0);$('kTotal').textContent=intFmt.format(total);$('kPending').textContent=intFmt.format(pending);$('kProbable').textContent=intFmt.format(prob);$('kInReview').textContent=intFmt.format(o.review.en_proceso);$('kClosed').textContent=intFmt.format(o.review.validados);$('blocks').innerHTML=o.blocks.map(b=>`<button class="block-card ${state.block===b.code?'active':''}" data-block="${b.code}"><div class="block-code">${b.code}</div><div class="block-title">${escapeHtml(b.title)}</div><div class="block-percent">${b.pct.toFixed(1)}%</div><div class="block-count">${intFmt.format(b['Por revisar'])} por revisar · ${intFmt.format(b.total)} registros${b.code==='R5'?' · '+intFmt.format(b.metrics?.candidatos_referencia||0)+' candidatos de referencia':b.code==='R6'?' · '+intFmt.format(b.metrics?.vigentes||0)+' vigentes; vínculo UUID pendiente':''}</div><div class="progress"><span style="width:${Math.min(100,b.pct)}%"></span></div></button>`).join('');document.querySelectorAll('[data-block]').forEach(b=>b.addEventListener('click',()=>{state.block=b.dataset.block;state.status='Por revisar';$('statusFilter').value='Por revisar';state.page=1;renderOverview(state.overview);loadData()}));if(o.source_note)setNotice(o.source_note);else setNotice('')}

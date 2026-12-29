@@ -11,6 +11,8 @@ BASE = Path(__file__).parent
 router = APIRouter()
 from esm_revision import router as _rev
 router.include_router(_rev)
+from esm_rutas import router as _rutas
+router.include_router(_rutas)
 _POOL, _TAREAS = ThreadPoolExecutor(max_workers=1), {}
 
 

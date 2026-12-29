@@ -1,0 +1,17 @@
+INSTALACIÓN ESM TRAZABILIDAD V5.3
+
+1. Conserva tu carpeta V5.2 sin modificar.
+2. Descomprime V5.3 en una carpeta nueva.
+3. Ejecuta INSTALAR_E_INICIAR.bat o INICIAR.bat.
+4. Abre el periodo que corresponda.
+5. En “Qué falta” puedes cargar directamente cada fuente pendiente. “Anexar auxiliares” permite seleccionar varios archivos a la vez.
+6. Para recuperar datos que sólo existen en otra instalación, comprime la carpeta anterior (o su carpeta data) en ZIP. En el Centro de información usa “Recuperar datos de otra instalación” y selecciona el ZIP. La recuperación no reemplaza archivos activos; los conflictos se guardan aparte para revisión.
+7. Después de cargar, revisa el reporte de etapas procesadas y errores. No cierres la ventana del servidor mientras trabaja.
+
+PDF: se acepta desde Anexar auxiliares y se extrae texto. Los renglones candidatos no se consideran conciliados hasta su estructuración y cruce contra SAP/SAT.
+
+
+CORRECCIÓN V5.3.1
+- Después de cargar un PDF, la interfaz ejecuta R7 y agrega sus movimientos candidatos al expediente de conciliación.
+- Revisa en Resultado_R7_Compensacion el apartado “Banco PDF - evidencia”. Los movimientos quedan pendientes hasta relacionarlos con DZ/RV mediante referencia, RFC, importe, fecha y evidencia suficiente.
+- Los ZIP de XML se procesan una sola vez desde el servidor. Si el ZIP no contiene DoctoRelacionado, R6 informa el error y no confirma relaciones.

@@ -12,8 +12,11 @@ def _tag(e):
 
 def _leer_excel(path):
     """Reporte 'Documentos relacionados' de Admin XML: una fila por factura pagada."""
-    with open(path, "rb") as fh:
-        d = pd.read_excel(fh, engine="openpyxl", dtype=str)
+    if hasattr(path, "read"):
+        d = pd.read_excel(path, engine="openpyxl", dtype=str)
+    else:
+        with open(path, "rb") as fh:
+            d = pd.read_excel(fh, engine="openpyxl", dtype=str)
     cols = {"UUID": "UUID complemento", "FechaPago": "FechaPago", "Monto": "Monto", "NumOperacion": "NumOperacion",
             "IdDocumento": "UUID factura", "NumParcialidad": "Parcialidad", "ImpPagado": "ImpPagado",
             "ImpSaldoInsoluto": "SaldoInsoluto", "MonedaDR": "MonedaDR"}
@@ -32,6 +35,10 @@ def leer_xml_zip(path):
     with zipfile.ZipFile(path) as z:
         if "xl/workbook.xml" in z.namelist():
             return _leer_excel(path)
+        excel = [n for n in z.namelist() if n.lower().endswith(".xlsx") and "doctosrelac" in n.lower()]
+        if excel:
+            r = pd.concat([_leer_excel(io.BytesIO(z.read(n)))[0] for n in excel], ignore_index=True)
+            return r.drop_duplicates(subset=["UUID complemento", "UUID factura", "Parcialidad"]).reset_index(drop=True), 0
         for n in z.namelist():
             if not n.lower().endswith(".xml"):
                 continue
@@ -145,8 +152,16 @@ def _calcular(out, periodo):
         xml = "UUID factura" in d
         k = _xl(out / f"Resultado_R6_Complementos_{periodo}.xlsx", "Resumen")
         sin = int(dict(k.values).get("sin_xml", 0)) if k is not None and xml else 0  # sin XML cuenta como pendiente
-        e.append(etapa("R6", "CFDI → Complemento", s.str.startswith("OK").sum(), len(d) + sin,
-                       "Relaciones por DoctoRelacionado" if xml else "Faltan los XML de complementos"))
+        if xml:
+            sx = _xl(out / f"Resultado_R6_Complementos_{periodo}.xlsx", "Complementos sin XML")
+            sin = 0 if sx is None else len(sx)
+            por = d.assign(e=s).groupby("UUID complemento")["e"]
+            ok = por.apply(lambda x: x.str.startswith("OK").all())
+            fuera = por.apply(lambda x: x.str.startswith(("OK", "Fuera")).all() and x.str.startswith("Fuera").any())
+            e.append(etapa("R6", "CFDI → Complemento", ok.sum(), len(ok) - fuera.sum() + sin,
+                           f"Por UUID relacionado; {int(fuera.sum())} con facturas fuera del reporte CFDI; {sin} sin detalle"))
+        else:
+            e.append(etapa("R6", "CFDI → Complemento", s.str.startswith("OK").sum(), len(d), "Faltan los XML de complementos"))
     d = _xl(out / f"Resultado_R7_Compensacion_{periodo}.xlsx", "R7 Complemento-Deposito")
     if d is not None:
         s = d["Estado R7"].astype(str)

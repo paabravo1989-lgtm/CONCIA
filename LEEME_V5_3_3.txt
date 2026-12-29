@@ -1,0 +1,43 @@
+ESM TRAZABILIDAD - HOTFIX V5.3.3 (R5 / R6)
+
+INSTALACION SEGURA
+1. Detén el servidor de ESM (Ctrl+C).
+2. Haz una copia de seguridad de la carpeta completa de tu instalación actual.
+3. Extrae este ZIP DIRECTAMENTE dentro de la carpeta donde está esm_app.py.
+4. Acepta reemplazar archivos del programa.
+5. NO borres ni reemplaces la carpeta data. Ahí están los archivos cargados, periodos, históricos, respaldos y resultados.
+6. Ejecuta INICIAR.bat o INSTALAR_E_INICIAR.bat y abre el periodo que estás conciliando.
+
+MEJORAS R5
+- Ventana de búsqueda ampliada a CFDI emitidos hasta 30 días antes y 10 días después de la fecha SAP.
+- Se exige coincidencia de RFC (o prefijo RFC cuando SAP sólo tiene clave de pagador), total dentro de tolerancia y moneda compatible.
+- Candidatos múltiples o importes distintos siguen en revisión.
+- No declara confirmada una factura si SAP no contiene UUID. La coincidencia queda como PROBABLE y conserva UUID/evidencia.
+
+PRUEBA CON DATOS DEL PAQUETE V5.3.2
+Factura SAP 91088391:
+- CFDI candidato SBI-24196
+- UUID 9C767C41-CB1B-450C-849F-206ADDB11E94
+- RFC receptor TCA130426KB8
+- Total CFDI $67,182.91 vs SAP $67,182.93 (diferencia $0.02)
+- CFDI emitido 17 días antes de la fecha SAP
+- Resultado: PROBABLE por RFC + fecha + total únicos; no confirmado automáticamente.
+En el universo de 548 facturas SAP del archivo de noviembre se encontraron 358 candidatos probables con esta ventana ampliada. Deben revisarse antes de dictaminarlos como conciliados.
+
+MEJORAS R6
+- Acepta ZIP con XML CFDI de pago.
+- Acepta ZIP que contenga uno o varios XLSX con columnas UUID e IdDocumento (DoctoRelacionado).
+- Acepta XLSX directo cuyo nombre incluya Docto o Relacion.
+- Detecta encabezados en las primeras 12 filas y reconoce parcialidad, ImpPagado, saldo y moneda.
+- Consolida relaciones de complementos de varios periodos sin reemplazar archivos anteriores.
+- El cruce se hace por UUID complemento -> UUID factura; vigencia SAT se valida contra los reportes cargados de todos los periodos.
+- Complementos sin detalle y facturas fuera del universo quedan separados como pendientes; no se infieren relaciones por importe o RFC.
+
+RENDIMIENTO
+- R6 ya no escanea los reportes SAP grandes (SE16N/SDO1/MB51) para procesar únicamente complementos.
+
+VALIDACION
+- 16 pruebas automatizadas aprobadas.
+- Sintaxis Python verificada.
+- Prueba real R5 con los archivos incluidos; parser R6 probado con ZIP que contiene XLSX DoctoRelacionado.
+- Para R6 real necesitas cargar el ZIP/XLSX que contenga IdDocumento. El archivo ESM_Pago.xlsx de resumen por sí solo no contiene el UUID de factura pagada.

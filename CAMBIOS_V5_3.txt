@@ -1,0 +1,14 @@
+ESM TRAZABILIDAD V5.3.0
+
+Cambios incluidos
+- Anexar auxiliares acepta selección múltiple de XLSX, XLSM, XLS, ZIP/XML y PDF.
+- El PDF se envía al endpoint de extracción bancaria ya existente y se conserva como evidencia preliminar. No se declara conciliado automáticamente.
+- El diagnóstico muestra acciones directas para subir o agregar cortes de cada fuente faltante.
+- El diagnóstico cuenta archivos canónicos existentes aunque falte el índice uploads.json, evitando mostrar cero archivos cuando el archivo sí existe.
+- Se agrega recuperación segura de datos desde un ZIP de una instalación ESM anterior. Recupera únicamente el periodo elegido, no sobrescribe archivos activos y conserva conflictos con sufijo __recuperado.
+- Los archivos Excel/ZIP se procesan por tipo y las etapas afectadas se reprocesan secuencialmente.
+
+Importante
+- El PDF se extrae como texto y movimientos candidatos. La vinculación bancaria definitiva con DZ/CFDI requiere validación estructurada; no se inventan conciliaciones.
+- Los XML deben contener DoctoRelacionado para identificar UUID de facturas pagadas.
+- Para recuperar una instalación anterior: comprime su carpeta completa (o la carpeta data) en ZIP y usa la opción de recuperación dentro del Centro de información.

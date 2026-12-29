@@ -1,0 +1,36 @@
+ESM TRAZABILIDAD V5.0.0
+========================
+
+CAMBIOS
+1. Carga acumulativa por fuente y periodo.
+2. Unión de columnas: conserva columnas anteriores y nuevas.
+3. Conservación de cada archivo original en input/_archived/<FUENTE>.
+4. Antiduplicados por SHA-256.
+5. Botón "Qué falta": reportes, transacciones, campos y etapas.
+6. Las nuevas cargas marcan sólo sus etapas dependientes como desactualizadas.
+7. Caché por fuente: un archivo que no cambió no se vuelve a leer desde Excel.
+8. Conciliación automática selectiva: sólo procesa etapas nuevas o desactualizadas que tengan sus fuentes requeridas.
+9. Índice global de meses con evidencia cargada.
+
+INSTALACIÓN
+- Descomprime la carpeta completa en una ubicación nueva.
+- Conserva toda la estructura.
+- No reemplaces V4 ni borres su carpeta de datos.
+- Haz respaldo íntegro de V4 antes de migrar.
+- Ejecuta el mismo archivo de inicio que utilizabas en V4.
+
+USO
+- Selecciona el periodo correcto.
+- Carga el archivo en la fuente correspondiente.
+- Revisa "Qué falta".
+- Ejecuta Conciliación automática: sólo se procesarán etapas nuevas o afectadas y listas.
+- Los originales y resultados previos se conservan.
+
+ALCANCE ENTRE MESES
+Los periodos siguen separados. El índice global permite identificar qué meses tienen archivos, y la etapa R6 ya consulta los ZIP de XML almacenados en distintos periodos. Sin embargo, esta entrega no hace una conciliación automática universal entre todos los reportes de todos los meses. Esa función requiere reglas documentales y validación de llaves para evitar cruces falsos.
+
+VALIDACIÓN
+- Todos los módulos Python compilan.
+- 11 pruebas automatizadas aprobadas.
+- Unión de columnas y preservación de hoja CFDI probadas con archivos sintéticos.
+- No se ejecutó conciliación integral con datos reales en este entorno.

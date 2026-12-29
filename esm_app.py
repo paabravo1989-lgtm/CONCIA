@@ -22,6 +22,7 @@ import esm_trazabilidad
 import esm_universo
 import esm_resumen
 import esm_litros
+import esm_carga
 import esm_centro
 
 BASE = Path(__file__).resolve().parent
@@ -61,7 +62,7 @@ FILE_TYPES = {
 }
 
 REVIEW_STATES = {"Pendiente", "En revisión SAP", "Validado", "Corregido", "No procede"}
-app = FastAPI(title="Proyecto ESM", version="4.0.0")
+app = FastAPI(title="Proyecto ESM", version="5.3.3")
 
 # R7 se integra como sección del mismo servidor y puerto; no requiere abrir otra aplicación.
 try:
@@ -648,21 +649,7 @@ async def upload_file(file_code: str, period: str, file: UploadFile = File(...))
     total_rows = None
     if target.exists() and extension in (".xlsx", ".xlsm"):
         try:
-            new_df = pd.read_excel(BytesIO(content), dtype=object)
-            old_df = pd.read_excel(target, dtype=object)
-            if set(map(str, old_df.columns)) != set(map(str, new_df.columns)):
-                raise HTTPException(400, "Las columnas no coinciden con el consolidado. El archivo no se incorporó; revisa el formato o cárgalo como otro tipo de fuente.")
-            new_df = new_df.reindex(columns=old_df.columns)
-            before = len(new_df)
-            combined = pd.concat([old_df, new_df], ignore_index=True)
-            # Elimina sólo filas idénticas en todas sus columnas; no colapsa movimientos legítimos
-            # que compartan documento/importe pero difieran en posición, fecha o referencia.
-            combined = combined.drop_duplicates(keep="first").reset_index(drop=True)
-            added_rows = len(combined) - len(old_df)
-            total_rows = len(combined)
-            temp_target = target.with_name(target.stem + ".tmp.xlsx")
-            with pd.ExcelWriter(temp_target, engine="openpyxl") as writer:
-                combined.to_excel(writer, sheet_name="Datos", index=False)
+            temp_target, added_rows, total_rows = esm_carga.consolidar(target, content, file_code)
             reemplazar(temp_target, target)
         except HTTPException:
             raise
@@ -711,18 +698,38 @@ def api_resumen(period: str = SEED_PERIOD):
 
 @app.post("/api/xml")
 async def api_xml(period: str, file: UploadFile = File(...)):
+    """Recibe ZIP de XML o ZIP/XLSX con el reporte estructurado DoctoRelacionado."""
     period = valid_period(period)
     inp = ensure_period(period)[1]
-    tmp = inp / "XML_complementos.tmp"
-    tmp.write_bytes(await file.read())
+    content = await file.read()
+    if not content:
+        raise HTTPException(400, "El archivo está vacío.")
+    import hashlib, re
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in (".zip", ".xlsx", ".xlsm"):
+        raise HTTPException(400, "Carga un ZIP con XML/Excel DoctoRelacionado o un XLSX directo.")
+    digest = hashlib.sha256(content).hexdigest()[:12]
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", Path(file.filename or "DoctoRelacionado.zip").name)
+    target = inp / f"XML_complementos_{digest}_{safe}"
+    tmp = inp / f".XML_complementos_{digest}.tmp{ext}"
+    tmp.write_bytes(content)
     try:
-        if esm_resumen.leer_xml_zip(tmp)[0].empty:
-            raise ValueError("sin complementos con DoctoRelacionado")
-    except Exception as e:
-        tmp.unlink()
-        raise HTTPException(400, f"ZIP no aceptado: {e}")
-    tmp.replace(inp / "XML_complementos.zip")
-    return _process_fiscal_stage("complementos", period)
+        rel, errors = esm_resumen.leer_xml_zip(tmp)
+        if rel.empty:
+            raise ValueError("No se encontraron relaciones DoctoRelacionado (UUID + IdDocumento).")
+    except Exception as exc:
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, f"Archivo de complementos no aceptado: {exc}")
+    # Conservar cada corte; nunca reemplazar el archivo anterior.
+    if ext == ".zip":
+        tmp.replace(target)
+    else:
+        final = inp / f"XML_complementos_{digest}_{Path(safe).stem}{ext}"
+        tmp.replace(final)
+        target = final
+    return {"ok": True, "period": period, "stored": target.name,
+            "relationship_rows": int(len(rel)), "complements": int(rel["UUID complemento"].nunique()),
+            "parse_errors": int(errors), "message": "Relaciones DoctoRelacionado leídas y almacenadas. Ejecuta R6 para publicar la conciliación."}
 
 @app.post("/api/confirmar-sociedad")
 def api_confirmar(period: str = SEED_PERIOD):
@@ -807,8 +814,14 @@ def _process_stage_sync(stage_code: str, body: PeriodIn):
         try:
             vbrk_path = inp / FILE_TYPES["VBRK"]["filename"]
             fbl_path = inp / FILE_TYPES["FBL5N"]["filename"]
+            en_periodo, fuera = esm_carga.facturas_del_periodo(vbrk_path, fbl_path)
+            recorte = out / "_VBRK_periodo.xlsx"
+            en_periodo.to_excel(recorte, index=False)
+            fbl_r4, derivada = esm_carga.fbl5n_con_factura(fbl_path, out / "_FBL5N_R4.xlsx")
             detail, exceptions, fdetail, metrics = esm_trazabilidad.bloque_r4_v3_archivos(
-                str(vbrk_path), str(fbl_path))
+                str(recorte), str(fbl_r4))
+            metrics["factura_tomada_de_asignacion"] = derivada
+            metrics["fuera_de_universo"] = fuera
             report = out / f"Resultado_R4_Factura_FI_{period}.xlsx"
             temp_report = report.with_name(report.stem + ".tmp.xlsx")
             with pd.ExcelWriter(temp_report, engine="openpyxl") as writer:
@@ -817,7 +830,7 @@ def _process_stage_sync(stage_code: str, body: PeriodIn):
                 fdetail.to_excel(writer, sheet_name="FBL5N_Detalle", index=False)
                 pd.DataFrame([
                     {"Fuente": "VBRK", "Archivo": vbrk_path.name, "Filas": int(pd.read_excel(vbrk_path, usecols=["Doc.facturación"], dtype=str).shape[0])},
-                    {"Fuente": "FBL5N", "Archivo": fbl_path.name, "Filas": int(pd.read_excel(fbl_path, usecols=["Doc.facturación"], dtype=str).shape[0])},
+                    {"Fuente": "FBL5N", "Archivo": fbl_path.name, "Filas": int(pd.read_excel(fbl_r4, usecols=["Doc.facturación"], dtype=str).shape[0])},
                 ]).to_excel(writer, sheet_name="Control_Fuentes", index=False)
                 pd.DataFrame([{"Indicador": k, "Resultado": v} for k, v in metrics.items()]).to_excel(
                     writer, sheet_name="Resumen_R4", index=False)
@@ -1201,7 +1214,12 @@ def _process_fiscal_stage(stage_code, period):
     out.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     sheets = {}
-    univ, comunes = esm_universo.universo(inp)
+    # R6 sólo necesita los reportes SAT y el detalle DoctoRelacionado.
+    # No escanear SE16N/SDO1/MB51 de decenas de MB en cada carga de complementos.
+    if stage_code == "complementos":
+        univ, comunes = pd.DataFrame(), {}
+    else:
+        univ, comunes = esm_universo.universo(inp)
     cfg = read_json(DATA / "config.json", {})
     if stage_code == "fiscal":
         p = inp / FILE_TYPES["CFDI"]["filename"]
@@ -1222,7 +1240,8 @@ def _process_fiscal_stage(stage_code, period):
         cfdi["UUID_key"] = cfdi["UUID"].astype(str).str.strip().str.upper()
         cfdi["Total_num"] = pd.to_numeric(cfdi.get("Total"), errors="coerce")
         cfdi["RFC_key"] = cfdi.get("RFC Receptor", pd.Series("",index=cfdi.index)).astype(str).str.strip().str.upper()
-        sap = pd.read_excel(v, dtype=object)
+        sap, _ = esm_carga.facturas_del_periodo(v, inp / FILE_TYPES["FBL5N"]["filename"])
+        sap = sap.reset_index(drop=True)
         sap.columns = [str(x).strip() for x in sap.columns]
         # Maestro de clientes opcional (KNA1: Cliente + RFC) para cruzar pagadores cuyo codigo no es un RFC.
         mapa_rfc = {}
@@ -1251,36 +1270,99 @@ def _process_fiscal_stage(stage_code, period):
         sheets["R5 Sin candidato"] = r5[r5["Estado R5"].astype(str).str.startswith("Por revisar")]
         report=out/f"Resultado_R5_Factura_CFDI_{period}.xlsx"
     elif stage_code == "complementos":
-        p=inp/FILE_TYPES["PAGOS"]["filename"]
-        if not p.exists(): raise HTTPException(400,"R6 requiere el reporte SAT de complementos.")
-        pay=pd.read_excel(p,sheet_name="XML",dtype=object)
-        pay.columns=[str(x).strip() for x in pay.columns]
-        pay=pay[pay.get("UUID",pd.Series(index=pay.index,dtype=object)).notna()].copy()
-        pay["Estado R6"]="Pendiente de evidencia · falta XML (DoctoRelacionado)"
-        pay["Evidencia"]="El resumen SAT contiene UUID del complemento y MontoTotalPagos, pero no expone UUID de factura pagada ni parcialidad."
-        r6=pay.rename(columns={"UUID":"UUID complemento","MontoTotalPagos":"Monto total pagos","RFC Receptor":"RFC cliente","Nombre Receptor":"Cliente"})
-        sheets["R6 CFDI-Complemento"]=r6
-        sheets["R6 Pendientes"]=r6.copy()
-        metrics={"complementos":len(r6),"vigentes":int(r6.get("Estado SAT",pd.Series("",index=r6.index)).astype(str).str.lower().eq("vigente").sum()),
-                 "relacion_uuid_confirmada":0,"pendientes_doctorelacionado":len(r6)}
-        # Seguimiento: un complemento de otro periodo puede pagar una factura de este.
-        zips = sorted(DATA.glob("*/input/XML_complementos.zip"))
-        if zips:
-            partes = [esm_resumen.leer_xml_zip(z) for z in zips]
-            rel = pd.concat([p[0] for p in partes], ignore_index=True)
-            rel = rel.drop_duplicates(subset=[c for c in ("UUID complemento", "UUID factura", "Parcialidad") if c in rel])
-            malos = sum(p[1] for p in partes)
-            cp = inp / FILE_TYPES["CFDI"]["filename"]
-            if rel.empty or not cp.exists():
-                raise HTTPException(400, "R6 requiere XML de pago con DoctoRelacionado y el reporte CFDI.")
-            c = pd.read_excel(cp, sheet_name="Facturas", header=2, dtype=str).dropna(subset=["UUID"])
-            est_c = dict(zip(c["UUID"].str.upper(), c["Estado SAT"]))
-            est_p = dict(zip(pay["UUID"].astype(str).str.upper(), pay["Estado SAT"]))
-            r6 = esm_resumen.relacionar(rel, est_c, est_p)
-            ok = r6["Estado R6"].str.startswith("OK")
-            sin = sorted(set(est_p) - set(r6["UUID complemento"]))
-            sheets = {"R6 CFDI-Complemento": r6, "R6 Pendientes": r6[~ok], "Complementos sin XML": pd.DataFrame({"UUID complemento": sin})}
-            metrics = {"complementos": len(pay), "relacion_uuid_confirmada": int(ok.sum()), "sin_xml": len(sin), "xml_con_error": malos}
+        # Universo de complementos y CFDI: contempla pagos y facturas de otros periodos.
+        def _read_sat_sheet(path, sheet, required):
+            raw = pd.read_excel(path, sheet_name=sheet, header=None, dtype=object)
+            hdr = None
+            req = {_norm_header(x) for x in required}
+            for i in range(min(12, len(raw))):
+                vals = {_norm_header(x) for x in raw.iloc[i].tolist() if pd.notna(x)}
+                if req.issubset(vals):
+                    hdr = i
+                    break
+            if hdr is None:
+                raise ValueError(f"No se detectó encabezado SAT en {path.name}/{sheet}.")
+            d = pd.read_excel(path, sheet_name=sheet, header=hdr, dtype=object)
+            d.columns = [str(x).strip() for x in d.columns]
+            return d
+
+        payment_frames, cfdi_states, payment_states = [], {}, {}
+        for period_dir in sorted(DATA.glob("20??-??")):
+            ip = period_dir / "input"
+            pp = ip / FILE_TYPES["PAGOS"]["filename"]
+            if pp.exists():
+                try:
+                    pay_all = _read_sat_sheet(pp, "XML", ["UUID", "RFC Emisor", "RFC Receptor"])
+                    pay_all = pay_all[pay_all["UUID"].notna()].copy()
+                    payment_frames.append(pay_all)
+                    payment_states.update({str(u).strip().upper(): str(st).strip()
+                                           for u, st in zip(pay_all["UUID"], pay_all.get("Estado SAT", "")) if pd.notna(u)})
+                except Exception:
+                    pass
+            cp = ip / FILE_TYPES["CFDI"]["filename"]
+            if cp.exists():
+                try:
+                    cf_all = _read_sat_sheet(cp, "Facturas", ["UUID", "RFC Emisor", "RFC Receptor"])
+                    cf_all = cf_all[cf_all["UUID"].notna()].copy()
+                    cfdi_states.update({str(u).strip().upper(): str(st).strip()
+                                        for u, st in zip(cf_all["UUID"], cf_all.get("Estado SAT", "")) if pd.notna(u)})
+                except Exception:
+                    pass
+
+        if not payment_frames:
+            raise HTTPException(400, "R6 requiere al menos un reporte SAT de complementos (ESM_Pago.xlsx).")
+        pay = pd.concat(payment_frames, ignore_index=True).drop_duplicates(subset=["UUID"], keep="last")
+        pay["UUID"] = pay["UUID"].astype(str).str.strip().str.upper()
+
+        # Acepta XML originales, XLSX directo o libros XLSX contenidos dentro de ZIP.
+        relation_files = sorted(p for p in DATA.glob("*/input/XML_complementos*")
+                                 if p.is_file() and p.suffix.lower() in (".zip", ".xlsx", ".xlsm"))
+        parsed, parse_errors = [], 0
+        for src in relation_files:
+            rel_part, err = esm_resumen.leer_xml_zip(src)
+            parse_errors += int(err)
+            if not rel_part.empty:
+                rel_part["Fuente relación"] = src.name
+                parsed.append(rel_part)
+        if parsed:
+            rel = pd.concat(parsed, ignore_index=True)
+            dedup = [c for c in ("UUID complemento", "UUID factura", "Parcialidad", "ImpPagado") if c in rel.columns]
+            rel = rel.drop_duplicates(subset=dedup).reset_index(drop=True)
+            r6 = esm_resumen.relacionar(rel, cfdi_states, payment_states)
+            # Anotar periodo de carga y mantener importes/parcialidad como evidencia, no inferir por monto total.
+            ok = r6["Estado R6"].astype(str).str.startswith("OK")
+            fuera = r6["Estado R6"].astype(str).str.startswith("Fuera de universo")
+            cancel = r6["Estado R6"].astype(str).str.contains("cancelado", case=False, na=False)
+            linked = set(r6["UUID complemento"].astype(str).str.upper())
+            missing = pay[~pay["UUID"].isin(linked)].copy()
+            if not missing.empty:
+                missing = missing.rename(columns={"UUID": "UUID complemento", "MontoTotalPagos": "Monto total pagos",
+                                                   "RFC Receptor": "RFC cliente", "Nombre Receptor": "Cliente"})
+                missing["Estado R6"] = "Pendiente · complemento sin detalle relacionado"
+            sheets["R6 CFDI-Complemento"] = r6
+            sheets["R6 Pendientes"] = r6[~ok].copy()
+            sheets["Complementos sin relación"] = missing
+            metrics = {"complementos_sat": int(pay["UUID"].nunique()),
+                       "complementos_con_relacion": int(r6["UUID complemento"].nunique()),
+                       "relaciones_doctorelacionado": int(len(r6)),
+                       "relaciones_uuid_confirmadas": int(ok.sum()),
+                       "facturas_fuera_universo": int(fuera.sum()),
+                       "relaciones_canceladas": int(cancel.sum()),
+                       "complementos_sin_detalle": int(missing["UUID complemento"].nunique()) if not missing.empty else 0,
+                       "xml_o_libros_con_error": parse_errors}
+        else:
+            # No inventar relaciones si el reporte SAT solo contiene UUID y monto global.
+            pay["Estado R6"] = "Pendiente de evidencia · falta DoctoRelacionado"
+            pay["Evidencia"] = "El resumen SAT no identifica UUID de factura pagada ni parcialidad."
+            r6 = pay.rename(columns={"UUID": "UUID complemento", "MontoTotalPagos": "Monto total pagos",
+                                     "RFC Receptor": "RFC cliente", "Nombre Receptor": "Cliente"})
+            sheets["R6 CFDI-Complemento"] = r6
+            sheets["R6 Pendientes"] = r6.copy()
+            sheets["Complementos sin relación"] = r6.copy()
+            metrics = {"complementos_sat": int(pay["UUID"].nunique()), "complementos_con_relacion": 0,
+                       "relaciones_doctorelacionado": 0, "relaciones_uuid_confirmadas": 0,
+                       "facturas_fuera_universo": 0, "relaciones_canceladas": 0,
+                       "complementos_sin_detalle": int(pay["UUID"].nunique()), "xml_o_libros_con_error": parse_errors}
         report=out/f"Resultado_R6_Complementos_{period}.xlsx"
     else:
         source = inp / FILE_TYPES["FBL5N_CTA"]["filename"]

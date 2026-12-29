@@ -57,13 +57,26 @@ def buscar(carpeta, patron, excluir=None):
     return fs[0] if fs else None
 
 
-def cache_leer(nombre, fn, carpeta_cache):
+def cache_leer(nombre, fn, carpeta_cache, fuente=None):
+    """Cachea por huella del archivo fuente; invalida sólo el reporte que cambió."""
     p = os.path.join(carpeta_cache, nombre + ".pkl")
-    if CACHE and os.path.exists(p):
+    meta_path = os.path.join(carpeta_cache, nombre + ".json")
+    signature = None
+    if fuente and os.path.exists(fuente):
+        st = os.stat(fuente)
+        signature = {"path": os.path.abspath(fuente), "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+    try:
+        meta = json.load(open(meta_path, encoding="utf-8")) if os.path.exists(meta_path) else {}
+    except Exception:
+        meta = {}
+    if CACHE and os.path.exists(p) and signature is not None and meta.get("source") == signature:
         return pd.read_pickle(p)
     d = fn()
     if CACHE:
         d.to_pickle(p)
+        if signature is not None:
+            with open(meta_path, "w", encoding="utf-8") as fh:
+                json.dump({"source": signature}, fh, ensure_ascii=False, indent=2)
     return d
 
 
@@ -199,25 +212,25 @@ def cargar(carpeta, cache_dir):
     os.makedirs(cache_dir, exist_ok=True)
     D, info = {}, {}
     f = buscar(carpeta, "SE16N*.XLSX")
-    D["vbfa"] = cache_leer("vbfa", lambda: leer_vbfa(f), cache_dir); info["VBFA (SE16N)"] = os.path.basename(f)
+    D["vbfa"] = cache_leer("vbfa", lambda: leer_vbfa(f), cache_dir, f); info["VBFA (SE16N)"] = os.path.basename(f)
     f = buscar(carpeta, "MB51*.XLSX")
-    D["mb51"] = cache_leer("mb51", lambda: pd.read_excel(f, dtype=str), cache_dir); info["MB51"] = os.path.basename(f)
+    D["mb51"] = cache_leer("mb51", lambda: pd.read_excel(f, dtype=str), cache_dir, f); info["MB51"] = os.path.basename(f)
     f = buscar(carpeta, "VL06O*.XLSX")
-    D["vl06o"] = cache_leer("vl06o", lambda: pd.read_excel(f, dtype=str), cache_dir); info["VL06O"] = os.path.basename(f)
+    D["vl06o"] = cache_leer("vl06o", lambda: pd.read_excel(f, dtype=str), cache_dir, f); info["VL06O"] = os.path.basename(f)
     f = buscar(carpeta, "*socio_de_negocio*.XLSX")
-    D["fbl5n"] = cache_leer("fbl5n", lambda: pd.read_excel(f, dtype=str), cache_dir); info["FBL5N"] = os.path.basename(f)
+    D["fbl5n"] = cache_leer("fbl5n", lambda: pd.read_excel(f, dtype=str), cache_dir, f); info["FBL5N"] = os.path.basename(f)
     f = buscar(carpeta, "11020*.XLSX")
-    D["banco"] = cache_leer("banco", lambda: pd.read_excel(f, dtype=str), cache_dir); info["Auxiliar banco"] = os.path.basename(f)
+    D["banco"] = cache_leer("banco", lambda: pd.read_excel(f, dtype=str), cache_dir, f); info["Auxiliar banco"] = os.path.basename(f)
     f = buscar(carpeta, "*FacturasConceptos*.xlsx")
-    D["cfdi"] = cache_leer("cfdi", lambda: pd.read_excel(f, sheet_name="Facturas", header=2, dtype=str), cache_dir)
+    D["cfdi"] = cache_leer("cfdi", lambda: pd.read_excel(f, sheet_name="Facturas", header=2, dtype=str), cache_dir, f)
     info["CFDI emitidos"] = os.path.basename(f)
     f = buscar(carpeta, "*Pago*.xlsx", excluir="Facturas")
-    D["pago"] = cache_leer("pago", lambda: pd.read_excel(f, dtype=str), cache_dir); info["Complementos de pago"] = os.path.basename(f)
+    D["pago"] = cache_leer("pago", lambda: pd.read_excel(f, dtype=str), cache_dir, f); info["Complementos de pago"] = os.path.basename(f)
     f = buscar(carpeta, "vf05*.XLS")
-    D["vf05"] = cache_leer("vf05", lambda: leer_vf05(f), cache_dir) if f else None
+    D["vf05"] = cache_leer("vf05", lambda: leer_vf05(f), cache_dir, f) if f else None
     if f: info["VF05"] = os.path.basename(f)
     f = buscar(carpeta, "SDO1*.XLS")
-    D["sdo1"] = cache_leer("sdo1", lambda: leer_tsv_sap(f), cache_dir) if f else None
+    D["sdo1"] = cache_leer("sdo1", lambda: leer_tsv_sap(f), cache_dir, f) if f else None
     if f: info["SDO1"] = os.path.basename(f)
     D["_info"] = info
     return D
@@ -631,10 +644,8 @@ def ejecutar(carpeta, salida):
     """Ejecuta la conciliación con los archivos de una carpeta de período."""
     os.makedirs(salida, exist_ok=True)
     cache_dir = os.path.join(salida, "_cache")
-    # Evitar reutilizar datos cacheados cuando el usuario reemplaza un archivo.
-    if os.path.isdir(cache_dir):
-        import shutil
-        shutil.rmtree(cache_dir, ignore_errors=True)
+    # El cache se conserva; cada fuente se invalida por tamaño y fecha de modificación.
+    os.makedirs(cache_dir, exist_ok=True)
     D = cargar(carpeta, cache_dir)
 
     ped = bloque_cadena(D)
