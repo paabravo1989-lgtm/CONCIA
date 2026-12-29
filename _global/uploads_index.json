@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "periods": {
+    "2026-11": {
+      "SE16N": {
+        "label": "VBFA · SE16N",
+        "filename": "SE16N.XLSX",
+        "sha256": "c258f31e655830ceb327fae7205e7a6828bf6558f94b2d6df1028344a095a91d",
+        "uploaded_at": "2026-12-28T14:06:29",
+        "rows": 321565,
+        "file_count": 1
+      },
+      "VL06O": {
+        "label": "VL06O",
+        "filename": "VL06O.XLSX",
+        "sha256": "9bc0e471eec40006db6486095b8487525d8d28a10f1f44e1d863f5e760042c21",
+        "uploaded_at": "2026-12-28T14:16:16",
+        "rows": 21391,
+        "file_count": 1
+      },
+      "MB51": {
+        "label": "MB51",
+        "filename": "MB51.XLSX",
+        "sha256": "01aa1c6e1c11afc6424f54e307d39c08d75d8711fc7fcd3c50c58bf885f0aff8",
+        "uploaded_at": "2026-12-28T14:16:55",
+        "rows": 21956,
+        "file_count": 1
+      },
+      "FBL5N": {
+        "label": "FBL5N · clientes",
+        "filename": "FBL5N REV y ref.XLSX",
+        "sha256": "d1d182c539678c46927fe331d94f0f956965ca20a48eb7d22ce70605828454cc",
+        "uploaded_at": "2026-12-28T14:38:33",
+        "rows": 6252,
+        "file_count": 3
+      },
+      "VBRK": {
+        "label": "VBRK · facturación LS01",
+        "filename": "VBRK LS01.XLSX",
+        "sha256": "ff0279a876608fb4bf05dead48de4a1003076a294f5cf716144d73b3c84b9529",
+        "uploaded_at": "2026-12-28T14:39:07",
+        "rows": 548,
+        "file_count": 1
+      },
+      "BANCO": {
+        "label": "Auxiliar banco 110206701",
+        "filename": "110206701.XLSX",
+        "sha256": "ab61d80180922b48e20f7124d068c2f86b0dc232bcda20749b252475ac301843",
+        "uploaded_at": "2026-12-28T14:39:41",
+        "rows": 712,
+        "file_count": 1
+      },
+      "FBL5N_CTA": {
+        "label": "FBL5N con contrapartida · R7",
+        "filename": "FBL5N 28.XLSX",
+        "sha256": "0e2c4b8bc10daf9b45f1cae782518821eec90e5f2b387f31216b67ae0f13b440",
+        "uploaded_at": "2026-12-28T14:42:52",
+        "rows": 2370,
+        "file_count": 1
+      },
+      "CFDI": {
+        "label": "CFDI emitidos · FacturasConceptos",
+        "filename": "ESM110510CA2_Emitidas-2026-FacturasConceptos_1.xlsx",
+        "sha256": "4f2c993696124606b36f9f2ddd01ef968095d8292c1ba860ee38a62f03e7029b",
+        "uploaded_at": "2026-12-28T14:44:31",
+        "rows": 7622,
+        "file_count": 2
+      },
+      "PAGOS": {
+        "label": "Complementos de pago",
+        "filename": "ESM110510CA2_Emitidas_2026_095549-Pago.xlsx",
+        "sha256": "ff524a0d119a56504b21de578703bdabea267acf2c805266520f1e0931f48536",
+        "uploaded_at": "2026-12-28T14:46:10",
+        "rows": 829,
+        "file_count": 2
+      },
+      "VF05": {
+        "label": "VF05",
+        "filename": "vf05.XLS",
+        "sha256": "af5fdd93da66be9967f4405735c181c146ef4eb97942a9f14f0b00de9a7ac7e3",
+        "uploaded_at": "2026-12-28T14:46:27",
+        "rows": null,
+        "file_count": 1
+      },
+      "SDO1": {
+        "label": "SDO1",
+        "filename": "SDO1 2.XLS",
+        "sha256": "25c733fffd4251b6501a01e112993ef4518705ef6fdefbbecbb013ea704a2cd7",
+        "uploaded_at": "2026-12-28T14:47:32",
+        "rows": null,
+        "file_count": 1
+      }
+    }
+  }
+}
